@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>모의투자 현황</title>
+<link rel="icon" href="data:,">
+<style>
+:root {
+  color-scheme: light;
+  --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink-2: #666666; --grid: #e7e7e7; --axis: #c2c2c2;
+  --ring: rgba(11,11,11,.10); --wash: rgba(11,11,11,.045); --line: #257de0;
+  --up: #dc3c3d; --down: #257de0;               /* 한국 증시 관례: 오르면 빨강, 내리면 파랑 */
+  --good: #0aac23; --warn: #fbb315; --bad: #dc3c3d;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c; --grid: #303030; --axis: #474747;
+    --ring: rgba(255,255,255,.10); --wash: rgba(255,255,255,.07); --line: #338ced;
+    --up: #eb6263; --down: #338ced;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 14px/1.5 system-ui, "Segoe UI", "Malgun Gothic", sans-serif; }
+main { max-width: 1080px; margin: 0 auto; padding: 24px 20px 48px; display: grid; gap: 16px; }
+main > * { min-width: 0; }
+h1 { font-size: 20px; margin: 0; }
+h2 { font-size: 15px; margin: 0; }
+p { margin: 0; }
+.muted { color: var(--ink-2); }
+.small { font-size: 12.5px; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+header .end { margin-left: auto; display: flex; align-items: center; gap: 12px; }
+.badge { font-size: 12px; padding: 1px 8px; border-radius: 99px; box-shadow: inset 0 0 0 1px var(--axis); color: var(--ink-2); }
+button, select { font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--axis); border-radius: 6px; padding: 5px 12px; }
+button { cursor: pointer; }
+button:hover:not(:disabled) { background: var(--wash); }
+button:disabled { color: var(--ink-2); cursor: default; }
+:focus-visible { outline: 2px solid var(--line); outline-offset: 2px; }
+.card { background: var(--surface); border-radius: 10px; box-shadow: 0 0 0 1px var(--ring); padding: 16px 18px; }
+.notice { display: flex; gap: 10px; }
+.notice b { display: block; }
+.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.tile .value { font-size: 23px; font-weight: 600; line-height: 1.3; white-space: nowrap; }
+.tile .value small { font-size: 14px; font-weight: 400; }
+.pair { display: grid; grid-template-columns: 5fr 6fr; gap: 16px; }
+.stack { display: grid; gap: 10px; align-content: start; }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: 7px 8px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--grid); }
+th { font-weight: 500; font-size: 12.5px; color: var(--ink-2); }
+td { font-variant-numeric: tabular-nums; }
+th:first-child, td:first-child { padding-left: 0; }
+th:last-child, td:last-child { padding-right: 0; }
+.left { text-align: left; }
+tbody tr:last-child > * { border-bottom: 0; }
+.total > * { font-weight: 600; border-top: 1px solid var(--axis); }
+.list tbody tr:hover { background: var(--wash); }
+.scroll { overflow-x: auto; }
+th button { all: unset; cursor: pointer; }
+th button:hover { color: var(--ink); }
+th button:focus-visible { outline: 2px solid var(--line); outline-offset: 2px; }
+.code { color: var(--ink-2); font-size: 12px; margin-left: 6px; }
+.up::before, .down::before { font-size: 10px; margin-right: 4px; vertical-align: 1px; }
+.up::before { content: "▲"; color: var(--up); }
+.down::before { content: "▼"; color: var(--down); }
+.dot { display: inline-block; width: 1.25em; font-weight: 700; }
+.good .dot { color: var(--good); } .wait .dot { color: var(--ink-2); } .bad .dot { color: var(--bad); }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.tabs { display: flex; gap: 20px; border-bottom: 1px solid var(--grid); }
+.tabs button { background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; padding: 4px 0 8px; margin-bottom: -1px; color: var(--ink-2); font-size: 15px; }
+.tabs button[aria-selected=true] { color: var(--ink); font-weight: 600; border-color: var(--ink); }
+.chart { position: relative; }
+.chart svg { display: block; width: 100%; height: 190px; }
+.chart text { fill: var(--ink-2); font-size: 12px; font-variant-numeric: tabular-nums; }
+.tip { position: absolute; top: 0; pointer-events: none; background: var(--surface); box-shadow: 0 0 0 1px var(--ring), 0 4px 14px rgba(0,0,0,.14); border-radius: 6px; padding: 6px 10px; white-space: nowrap; }
+.empty { min-height: 150px; display: grid; place-content: center; text-align: center; color: var(--ink-2); }
+details summary { cursor: pointer; color: var(--ink-2); }
+[hidden] { display: none !important; }
+@media (max-width: 860px) { .tiles { grid-template-columns: repeat(2, 1fr); } .pair { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>모의투자 현황</h1><span class="badge">가짜 돈 · 조회 전용</span>
+    <div class="end"><span id="fresh" class="muted small" role="status"></span><button id="refresh">새로 조회</button></div>
+  </header>
+  <div id="notices" class="stack"></div>
+  <section class="tiles" aria-label="요약">
+    <div class="card tile"><p class="muted">총평가액 <span class="small">(시작 1억 원)</span></p><p class="value" id="total">–</p><p class="small muted" id="total-sub"></p></div>
+    <div class="card tile"><p class="muted">보유 종목 손익</p><p class="value" id="gain">–</p><p class="small muted" id="gain-sub"></p></div>
+    <div class="card tile"><p class="muted" id="done-label">체결</p><p class="value" id="done">–</p><p class="small muted" id="done-sub"></p></div>
+    <div class="card tile"><p class="muted">다음 종목 교체</p><p class="value" id="next">–</p><p class="small muted" id="next-sub"></p></div>
+  </section>
+  <div class="pair">
+    <section class="card stack">
+      <h2>예상 잔고</h2>
+      <table>
+        <thead><tr><th class="left"></th><th>지금</th><th>모두 체결되면</th></tr></thead>
+        <tbody id="balance"></tbody>
+      </table>
+      <p class="small muted" id="balance-note"></p>
+    </section>
+    <section class="card stack">
+      <h2>평가액 변화</h2>
+      <div id="chart" class="chart"></div>
+      <details id="chart-table" class="small" hidden><summary>표로 보기</summary><table><thead><tr><th class="left">날짜</th><th>총평가액</th><th>현금</th></tr></thead><tbody></tbody></table></details>
+    </section>
+  </div>
+  <section class="card stack">
+    <div class="tabs" role="tablist">
+      <button role="tab" id="tab-orders" aria-controls="orders">주문 결과</button>
+      <button role="tab" id="tab-holdings" aria-controls="holdings">보유 종목</button>
+    </div>
+    <div id="orders" role="tabpanel" aria-labelledby="tab-orders" class="stack">
+      <div class="bar">
+        <label>날짜 <select id="day"></select></label>
+        <label><input type="checkbox" id="only-open"> 다 체결되지 않은 주문만</label>
+        <span class="muted small" id="orders-sum"></span>
+      </div>
+      <div class="scroll"><table class="list" id="orders-table"><thead></thead><tbody></tbody></table></div>
+    </div>
+    <div id="holdings" role="tabpanel" aria-labelledby="tab-holdings" class="stack">
+      <div class="scroll"><table class="list" id="holdings-table"><thead></thead><tbody></tbody></table></div>
+      <p class="small muted">손익은 산 가격과 현재가의 차이입니다. 수수료와 팔 때 내는 세금은 빼지 않았습니다.</p>
+    </div>
+  </section>
+</main>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const el = (tag, text, cls) => { const n = document.createElement(tag); if (text != null) n.textContent = text; if (cls) n.className = cls; return n; };
+const won = n => Math.round(n).toLocaleString("ko-KR");
+const signed = n => (n > 0 ? "+" : n < 0 ? "−" : "") + won(Math.abs(n));
+const pct = x => (x > 0 ? "+" : x < 0 ? "−" : "") + Math.abs(x * 100).toFixed(2) + "%";
+const dir = n => n > 0 ? "up" : n < 0 ? "down" : "";
+const dayName = d => { const t = new Date(d + "T00:00"); return `${t.getMonth() + 1}월 ${t.getDate()}일(${"일월화수목금토"[t.getDay()]})`; };
+const STATES = {
+  filled: ["good", "✓", "전량 체결"], partial: ["wait", "◐", "일부 체결, 대기 중"], waiting: ["wait", "○", "체결 대기 중"],
+  partial_end: ["wait", "◐", "일부만 체결 (장 마감)"], unfilled_end: ["wait", "○", "체결 안 됨 (장 마감)"],
+  rejected: ["bad", "✕", "거부됨"], missing: ["bad", "!", "증권사에 내역 없음"], unchecked: ["wait", "…", "확인 전"],
+};
+let data = null, day = null, timer = 0, tab = "orders", offline = false;
+const sort = { orders: ["time", 1], holdings: ["value", -1] };
+
+async function load(refresh) {
+  clearTimeout(timer);
+  const q = day ? "?day=" + day : "";
+  try {
+    const r = refresh ? await fetch("/api/refresh" + q, { method: "POST", headers: { "X-Dashboard": "1" } }) : await fetch("/api/state" + q);
+    if (!r.ok) throw new Error(r.status);
+    data = await r.json(); offline = false;
+  } catch { offline = true; }
+  if (data) render(); else notices();
+  timer = setTimeout(load, offline ? 10000 : data.loading ? 2000 : 30000);
+}
+
+function notices() {
+  const list = [];
+  if (offline) list.push(["!", "화면 프로그램이 꺼져 있습니다", "stock-ai 폴더의 dashboard.cmd 를 다시 두 번 클릭하세요. 자동 주문에는 영향이 없습니다."]);
+  if (data) {
+    const a = data.auto;
+    if (a.stop) list.push(["✕", "안전장치가 작동해 주문이 멈춰 있습니다", a.stop]);
+    if (a.problem && !a.stop) list.push(["!", "오늘 자동 실행 결과를 확인하세요", a.problem]);
+    if (a.registered === false) list.push(["!", "자동 실행이 꺼져 있습니다", "다시 켜려면 stock-ai 폴더의 auto_on.cmd 를 두 번 클릭하세요."]);
+    if (a.running) list.push(["…", "자동 실행이 진행 중입니다", "주문을 방해하지 않도록 끝날 때까지 새로 조회하지 않습니다."]);
+    if (data.error) list.push(["!", "새로 조회하지 못했습니다", data.error + (data.at ? " · 아래는 마지막으로 조회한 내용입니다." : "")]);
+  }
+  $("notices").replaceChildren(...list.map(([icon, title, text]) => {
+    const box = el("div", null, "card notice"), body = el("div");
+    body.append(el("b", title), el("span", text, "muted")); box.append(el("b", icon), body); return box;
+  }));
+  $("notices").hidden = !list.length;
+}
+
+function money(id, n, unit = "원") { $(id).replaceChildren(document.createTextNode(n), el("small", unit)); }
+
+function render() {
+  notices();
+  const { account: acc, expected: exp, auto, rebalance: reb } = data;
+  const today = data.now.slice(0, 10);
+  $("refresh").disabled = data.loading || auto.running || offline;
+  $("refresh").textContent = data.loading ? "조회 중…" : "새로 조회";
+  $("fresh").textContent = data.at ? `${data.at.slice(0, 10) === today ? "" : dayName(data.at.slice(0, 10)) + " "}${data.at.slice(11, 16)} 조회` : data.loading ? "처음 조회는 30초쯤 걸립니다" : "";
+
+  if (acc) {
+    const diff = acc.total - data.start_cash;
+    money("total", won(acc.total));
+    $("total-sub").replaceChildren(el("span", `${signed(diff)}원 (${pct(diff / data.start_cash)})`, dir(diff)));
+    const cost = data.holdings.reduce((s, h) => s + h.qty * h.avg, 0), gain = data.holdings.reduce((s, h) => s + h.qty * (h.price - h.avg), 0);
+    money("gain", signed(gain));
+    const wins = data.holdings.filter(h => h.price > h.avg).length, losses = data.holdings.filter(h => h.price < h.avg).length;
+    $("gain-sub").replaceChildren(el("span", cost ? pct(gain / cost) : "보유 종목 없음", dir(gain)), cost ? ` · 오름 ${wins}, 내림 ${losses}` : "");
+  }
+  const checked = data.orders.filter(o => o.filled != null), full = data.orders.filter(o => o.state === "filled").length;
+  $("done-label").textContent = data.days.length ? `${dayName(data.day)} 주문` : "주문";
+  if (data.orders.length) money("done", checked.length ? `${full} / ${data.orders.length}` : `${data.orders.length}`, checked.length ? "건 전량 체결" : "건 접수");
+  else money("done", "0", "건");
+  $("done-sub").textContent = !data.orders.length ? "아직 주문이 없습니다" : !checked.length ? "체결 결과를 확인하는 중입니다" : full === data.orders.length ? "모두 체결됐습니다" : `${data.orders.length - full}건은 다 체결되지 않았습니다`;
+  if (reb.left == null) money("next", "첫 실행 때", ""); else if (reb.left === 0) money("next", "다음 실행 때", ""); else money("next", "약 " + reb.left, "거래일 뒤");
+  const [nd, nt] = auto.next.split(" ");
+  $("next-sub").textContent = auto.registered === false ? "자동 실행 꺼짐" : `다음 자동 실행 ${dayName(nd)} ${nt}`;
+
+  if (acc) {
+    const rows = [["현금", acc.cash, exp.cash], ["주식", acc.stocks, exp.stocks], ["총평가액", acc.total, exp.total]];
+    $("balance").replaceChildren(...rows.map(([name, now, then], i) => {
+      const tr = el("tr", null, i === 2 ? "total" : ""); const th = el("td", name, "left");
+      tr.append(th, el("td", won(now) + "원"), el("td", won(then) + "원")); return tr;
+    }));
+    $("balance-note").textContent = exp.count
+      ? `아직 다 체결되지 않은 주문 ${exp.count}건이 지정가에 모두 체결된다고 본 금액입니다. 장이 끝날 때까지 체결되지 않으면 '지금' 금액이 그대로 남습니다.`
+      : "체결을 기다리는 주문이 없어 지금 잔고가 그대로 예상 잔고입니다. 현금은 이미 체결된 매매 대금을 모두 반영한 금액입니다.";
+  } else $("balance-note").textContent = data.loading ? "잔고를 조회하는 중입니다." : "아직 조회한 잔고가 없습니다.";
+  chart(data.equity); orders(); holdings();
+}
+
+function table(id, key, cols, rows, empty) {
+  const [by, way] = sort[key], col = cols.find(c => c.key === by);
+  rows = [...rows].sort((a, b) => { const x = col.val(a), y = col.val(b); return (typeof x === "string" ? x.localeCompare(y, "ko") : x - y) * way; });
+  const head = el("tr");
+  for (const c of cols) {
+    const th = el("th", null, c.left ? "left" : ""), b = el("button", c.name + (c.key === by ? (way > 0 ? " ↑" : " ↓") : ""));
+    th.setAttribute("aria-sort", c.key === by ? (way > 0 ? "ascending" : "descending") : "none"); b.dataset.key = c.key;
+    b.onclick = () => { sort[key] = [c.key, c.key === by ? -way : c.left ? 1 : -1]; render(); $(id).querySelector(`[data-key=${c.key}]`).focus(); };
+    th.append(b); head.append(th);
+  }
+  const focused = $(id).contains(document.activeElement) && document.activeElement.dataset.key;
+  $(id).tHead.replaceChildren(head);
+  if (focused) $(id).querySelector(`[data-key=${focused}]`).focus();
+  $(id).tBodies[0].replaceChildren(...rows.map(r => { const tr = el("tr"); for (const c of cols) { const td = el("td", null, c.left ? "left" : ""); td.append(c.show(r)); tr.append(td); } return tr; }));
+  if (!rows.length) { const td = el("td", empty, "left muted"); td.colSpan = cols.length; const tr = el("tr"); tr.append(td); $(id).tBodies[0].append(tr); }
+}
+const stock = r => { const s = el("span", r.name || r.ticker); if (r.name) s.append(el("span", r.ticker, "code")); return s; };
+
+function orders() {
+  const pick = $("day");
+  if ([...pick.options].map(o => o.value).join() !== data.days.join()) pick.replaceChildren(...data.days.map(d => { const o = el("option", dayName(d)); o.value = d; return o; }));
+  pick.value = data.day; pick.disabled = !data.days.length;
+  const open = $("only-open").checked, rows = data.orders.filter(o => !open || o.state !== "filled");
+  const sum = side => data.orders.filter(o => o.side === side && o.filled).reduce((s, o) => s + o.filled * o.price, 0);
+  $("orders-sum").textContent = [["buy", "산"], ["sell", "판"]].filter(([s]) => sum(s)).map(([s, n]) => `${n} 금액 ${won(sum(s))}원`).join(" · ");
+  table("orders-table", "orders", [
+    { key: "time", name: "시각", left: 1, val: r => r.time, show: r => r.time || "–" },
+    { key: "name", name: "종목", left: 1, val: r => r.name || r.ticker, show: stock },
+    { key: "side", name: "구분", left: 1, val: r => r.side, show: r => r.side === "buy" ? "매수" : "매도" },
+    { key: "filled", name: "체결 / 주문", val: r => r.filled ?? -1, show: r => `${r.filled == null ? "–" : won(r.filled)} / ${won(r.qty)}주` },
+    { key: "price", name: "평균 체결가", val: r => r.price, show: r => r.price ? won(r.price) + "원" : "–" },
+    { key: "amount", name: "체결 금액", val: r => (r.filled || 0) * r.price, show: r => r.filled ? won(r.filled * r.price) + "원" : "–" },
+    { key: "state", name: "결과", left: 1, val: r => STATES[r.state][2], show: r => {
+      const [cls, icon, text] = STATES[r.state], s = el("span", null, cls), i = el("span", icon, "dot"); i.setAttribute("aria-hidden", "true");
+      s.append(i, text); if (r.why) { s.append(el("span", r.why, "code")); } return s; } },
+  ], rows, data.orders.length ? "모든 주문이 전량 체결됐습니다." : "아직 주문이 없습니다.");
+}
+
+function holdings() {
+  const gain = r => r.qty * (r.price - r.avg);
+  table("holdings-table", "holdings", [
+    { key: "name", name: "종목", left: 1, val: r => r.name, show: stock },
+    { key: "qty", name: "수량", val: r => r.qty, show: r => won(r.qty) + "주" },
+    { key: "avg", name: "산 가격 (평균)", val: r => r.avg, show: r => won(r.avg) + "원" },
+    { key: "price", name: "현재가", val: r => r.price, show: r => won(r.price) + "원" },
+    { key: "value", name: "평가 금액", val: r => r.qty * r.price, show: r => won(r.qty * r.price) + "원" },
+    { key: "gain", name: "손익", val: gain, show: r => el("span", signed(gain(r)) + "원", dir(gain(r))) },
+    { key: "rate", name: "수익률", val: r => r.avg ? r.price / r.avg : 0, show: r => r.avg ? pct(r.price / r.avg - 1) : "–" },
+  ], data.holdings, data.account ? "보유한 종목이 없습니다." : "잔고를 조회하는 중입니다.");
+}
+
+let drawn = "";
+function chart(points) {
+  const box = $("chart"), width = Math.max(box.clientWidth, 280), key = JSON.stringify([points, width]);
+  if (key === drawn) return; drawn = key;
+  $("chart-table").hidden = points.length < 2;
+  if (points.length < 2) {
+    const e = el("div", null, "empty"); e.append(el("p", points.length ? `첫 기록: ${dayName(points[0].day)} ${won(points[0].total)}원` : "아직 기록이 없습니다"), el("p", "하루에 한 번 기록되며, 둘째 날부터 그래프로 보입니다.", "small"));
+    box.replaceChildren(e); return;
+  }
+  $("chart-table").querySelector("tbody").replaceChildren(...[...points].reverse().map(p => { const tr = el("tr"); tr.append(el("td", dayName(p.day), "left"), el("td", won(p.total) + "원"), el("td", won(p.cash) + "원")); return tr; }));
+  const H = 190, L = 58, R = 10, T = 10, B = 24, START = data.start_cash;
+  const values = [START, ...points.map(p => p.total)], span = Math.max(...values) - Math.min(...values) || START * .01;
+  const step = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000].map(k => k * 1e4).find(s => span / s <= 4) || span / 4;
+  const lo = Math.floor(Math.min(...values) / step) * step, hi = Math.max(Math.ceil(Math.max(...values) / step) * step, lo + step);
+  const x = i => L + (width - L - R) * i / (points.length - 1), y = v => T + (H - T - B) * (hi - v) / (hi - lo);
+  const svg = (tag, attrs, text) => { const n = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const k in attrs) n.setAttribute(k, attrs[k]); if (text != null) n.textContent = text; return n; };
+  const root = svg("svg", { viewBox: `0 0 ${width} ${H}`, role: "img", tabindex: 0, "aria-label": `평가액 변화, ${points.length}일. 최근 ${won(points.at(-1).total)}원. 왼쪽, 오른쪽 화살표로 날짜를 옮길 수 있습니다.` });
+  for (let v = lo; v <= hi + 1; v += step) {
+    root.append(svg("line", { x1: L, x2: width - R, y1: y(v), y2: y(v), stroke: v === START ? "var(--axis)" : "var(--grid)" }),
+      svg("text", { x: L - 8, y: y(v) + 4, "text-anchor": "end" }, (v / 1e4).toLocaleString("ko-KR") + "만"));
+  }
+  root.append(svg("text", { x: L, y: H - 6 }, dayName(points[0].day)), svg("text", { x: width - R, y: H - 6, "text-anchor": "end" }, dayName(points.at(-1).day)));
+  root.append(svg("path", { d: points.map((p, i) => (i ? "L" : "M") + x(i) + " " + y(p.total)).join(""), fill: "none", stroke: "var(--line)", "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }));
+  const hair = svg("line", { y1: T, y2: H - B, stroke: "var(--axis)", visibility: "hidden" }), dot = svg("circle", { r: 4, fill: "var(--line)", stroke: "var(--surface)", "stroke-width": 2 });
+  root.append(hair, dot);
+  const tip = el("div", null, "tip"); tip.hidden = true; let at = points.length - 1;
+  const rest = () => { tip.hidden = true; hair.setAttribute("visibility", "hidden"); at = points.length - 1; dot.setAttribute("cx", x(at)); dot.setAttribute("cy", y(points[at].total)); };
+  const show = i => {
+    at = Math.max(0, Math.min(points.length - 1, i)); const p = points[at], d = p.total - START;
+    dot.setAttribute("cx", x(at)); dot.setAttribute("cy", y(p.total)); hair.setAttribute("x1", x(at)); hair.setAttribute("x2", x(at)); hair.setAttribute("visibility", "visible");
+    const line = el("div", null, "small muted"); line.append(dayName(p.day) + " · ", el("span", pct(d / START), dir(d)));
+    tip.replaceChildren(el("b", won(p.total) + "원"), line); tip.hidden = false;
+    tip.style.left = Math.max(0, Math.min(width - tip.offsetWidth, x(at) + (x(at) > width / 2 ? -tip.offsetWidth - 10 : 10))) + "px";
+  };
+  root.onpointermove = e => { const b = root.getBoundingClientRect(); show(Math.round(((e.clientX - b.left) * width / b.width - L) / (width - L - R) * (points.length - 1))); };
+  root.onpointerleave = rest; root.onblur = rest; root.onfocus = () => show(at);
+  root.onkeydown = e => { if (e.key === "ArrowLeft") show(at - 1); else if (e.key === "ArrowRight") show(at + 1); else return; e.preventDefault(); };
+  rest(); box.replaceChildren(root, tip);
+}
+
+function select(name) {
+  tab = name;
+  for (const t of ["orders", "holdings"]) { $(t).hidden = t !== tab; $("tab-" + t).setAttribute("aria-selected", t === tab); $("tab-" + t).tabIndex = t === tab ? 0 : -1; }
+}
+for (const t of ["orders", "holdings"]) {
+  $("tab-" + t).onclick = () => select(t);
+  $("tab-" + t).onkeydown = e => { if (e.key === "ArrowLeft" || e.key === "ArrowRight") { select(t === "orders" ? "holdings" : "orders"); $("tab-" + tab).focus(); } };
+}
+$("refresh").onclick = () => load(true);
+$("day").onchange = e => { day = e.target.value; load(); };
+$("only-open").onchange = () => data && orders();
+addEventListener("resize", () => data && chart(data.equity));
+document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
+select("orders"); load();
+</script>
+</body>
+</html>

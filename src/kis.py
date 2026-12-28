@@ -115,7 +115,8 @@ class KisMock:
         for r in (r for p in pages for r in p["output1"]):
             if num(r["hldg_qty"]) > 0:
                 held[r["pdno"]] = {"name": r["prdt_name"], "qty": num(r["hldg_qty"]),
-                                   "sellable": num(r["ord_psbl_qty"]), "price": num(r["prpr"])}
+                                   "sellable": num(r["ord_psbl_qty"]), "price": num(r["prpr"]),
+                                   "avg": float(r.get("pchs_avg_pric") or 0)}
         total = pages[-1]["output2"][0]
         return {"total": num(total["tot_evlu_amt"]), "cash": num(total["prvs_rcdl_excc_amt"]), "held": held}
 
@@ -132,14 +133,17 @@ class KisMock:
         return {"price": num(o["stck_prpr"]), "open": num(o["stck_oprc"]), "base": num(o["stck_sdpr"])}
 
     def orders_today(self) -> list[dict]:
-        day = date.today().strftime("%Y%m%d")
+        return self.orders_on(date.today())
+
+    def orders_on(self, when: date) -> list[dict]:
+        day = when.strftime("%Y%m%d")
         pages = self._pages("/uapi/domestic-stock/v1/trading/inquire-daily-ccld", "VTTC0081R", {
             **self.account, "INQR_STRT_DT": day, "INQR_END_DT": day, "SLL_BUY_DVSN_CD": "00", "PDNO": "",
             "CCLD_DVSN": "00", "INQR_DVSN": "00", "INQR_DVSN_3": "00", "ORD_GNO_BRNO": "", "ODNO": "",
             "INQR_DVSN_1": "", "EXCG_ID_DVSN_CD": "KRX"})
         return [{"ticker": r["pdno"], "side": "sell" if r["sll_buy_dvsn_cd"] == "01" else "buy",
                  "qty": num(r["ord_qty"]), "filled": num(r["tot_ccld_qty"]), "price": float(r["avg_prvs"] or 0),
-                 "rejected": num(r["rjct_qty"])}
+                 "rejected": num(r["rjct_qty"]), "name": r.get("prdt_name", ""), "time": r.get("ord_tmd", "")}
                 for p in pages for r in p["output1"]]
 
     def order(self, side: str, ticker: str, qty: int, price: int = 0) -> str:
